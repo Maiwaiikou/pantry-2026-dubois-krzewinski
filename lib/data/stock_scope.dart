@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:pantry/data/mock_products.dart';
 import 'package:pantry/models/product.dart';
 
 /// Ce qu'un écran voit du stock : la liste, et les deux opérations.
@@ -56,8 +55,8 @@ class StockScope extends StatefulWidget {
   /// que comme un stock vide : un écran sans `StockScope` au-dessus de lui
   /// afficherait une liste vide sans que rien ne le signale.
   static Stock of(BuildContext context) {
-    final inherited =
-        context.dependOnInheritedWidgetOfExactType<_InheritedStock>();
+    final inherited = context
+        .dependOnInheritedWidgetOfExactType<_InheritedStock>();
     assert(
       inherited != null,
       'Aucun StockScope au-dessus de ce widget. '
@@ -71,7 +70,13 @@ class StockScope extends StatefulWidget {
 }
 
 class _StockScopeState extends State<StockScope> {
-  late List<Product> _products = List.of(mockProducts);
+  /// Le stock démarre **vide**.
+  ///
+  /// Les produits mockés ont disparu avec la séance 4 : un garde-manger se
+  /// remplit par la recherche, et l'état vide de la liste devient visible dès
+  /// le premier lancement au lieu d'être un cas théorique. La persistance
+  /// d'une séance à l'autre est le sujet de la séance 7.
+  List<Product> _products = const [];
 
   /// Ajoute un produit, ou remplace celui qui porte le même code-barres.
   ///

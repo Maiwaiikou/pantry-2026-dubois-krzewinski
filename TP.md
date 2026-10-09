@@ -1,239 +1,268 @@
-# Séance 3 · TP : recherche, navigation, thème
+# Séance 4 · TP : réseau, sérialisation, états d'interface
 
-Deux exercices, un par créneau de TP. À l'issue de la séance, l'application comporte une liste de
-stock filtrable, une navigation par URL, un thème complet avec mode sombre, et un stock propagé à
-tout l'arbre par un `InheritedWidget` écrit à la main.
+Deux exercices, un par créneau de TP. À l'issue de la séance, l'application interroge un service
+réel, convertit ses réponses en modèle de domaine, et affiche les quatre états d'un écran qui
+dépend du réseau.
 
 | | Exercice | Créneau |
 |---|---|---|
-| 1 | Recherche, liste, navigation, retrait par balayage | TP 1, 60 min |
-| 2 | Thème, mode sombre, transition `Hero`, propagation du stock | TP 2, 60 min |
+| 1 | Client HTTP, repository, parsing manuel, écran de recherche | TP 1, 60 min |
+| 2 | Génération de code, quatre états, erreurs nommées, annulation | TP 2, 60 min |
 
-L'exercice 1 est la priorité du premier créneau. L'exercice 2 suppose la liste et les routes en
-place, sauf son étape 1, le thème. Si le temps manque, la priorité en séance est le thème, puis la
-propagation du stock ; la transition `Hero` et les deux exercices de « Pour aller plus loin »
-peuvent se terminer en dehors de la séance.
+L'exercice 2 suppose l'exercice 1 terminé. Si le temps manque, **l'exercice 1 est la priorité en
+séance** : il porte le parsing défensif, qui est le sujet principal. La modélisation des états de
+l'exercice 2 peut se terminer en dehors.
 
 ## Démarrer
 
 ```bash
-git switch session-03-start
+git switch session-04-start
 flutter pub get
 flutter run -d chrome
 ```
 
-Le `pubspec.yaml` est celui de la séance 2. L'exercice 1 y ajoute `go_router`.
+Le `pubspec.yaml` déclare désormais `dio`, le client HTTP du code fourni. Les paquets de la
+génération de code arrivent à l'exercice 2.
 
 Travailler sur une branche personnelle :
 
 ```bash
-git switch -c tp03-<votrenom>
+git switch -c tp04-<nom>
 ```
+
+## Le service
+
+L'application interroge le service du cours, qui reproduit la forme d'Open Food Facts.
+
+| Appel | Réponse |
+|---|---|
+| `GET /api/v2/product/{code}.json` | une fiche produit |
+| `GET /api/v2/search?search_terms=&page=&page_size=` | une page de résultats |
+
+L'URL de base est lue à la compilation, et ne s'écrit nulle part dans le code :
+
+```dart
+const String apiBaseUrl = String.fromEnvironment('PANTRY_API_BASE_URL', …);
+```
+
+**Par défaut, l'application interroge le service du cours**, `https://pantry.systmd.tech/`, qui
+sert le corpus français d'Open Food Facts. Quand il est injoignable, un intercepteur fourni répond
+depuis `assets/mocks/`, dix-huit fiches du service :
+
+```bash
+flutter run -d chrome --dart-define=PANTRY_OFFLINE=true
+```
+
+Le code écrit est le même dans les deux cas : seul le transport change.
+
+### Pannes injectées
+
+Une panne se demande au lancement de l'application :
+
+```bash
+flutter run -d chrome --dart-define=PANTRY_FAULT=500
+flutter run -d chrome --dart-define=PANTRY_DELAY_MS=3000
+```
+
+| Valeur de `PANTRY_FAULT` | Effet |
+|---|---|
+| `500`, `503` | erreur du serveur |
+| `429` | débit dépassé, avec `Retry-After: 5` |
+| `401` | jeton absent ou expiré |
+| `empty` | corps de réponse vide |
+| `malformed` | JSON tronqué |
+| `timeout` | aucune réponse : un délai du client y met fin ; dans Chrome, faute d'en-têtes reçus, l'erreur est un `connectionTimeout` |
+| `offline` | service injoignable |
+
+`PANTRY_DELAY_MS` retarde toutes les réponses, pour rendre l'état de chargement visible.
+
+**La valeur est fixée à la compilation.** Un hot reload ne la relit pas : pour en changer, arrêter
+l'application et la relancer.
+
+Ces valeurs sont posées sur chaque requête par `FaultInjectionInterceptor`, sous la forme des
+paramètres `_fault` et `_delay_ms`, que le service et l'intercepteur hors ligne reconnaissent
+tous deux.
 
 ## Point de départ
 
-La branche part du corrigé de la séance 2. Cinq fichiers en diffèrent :
+La branche part du corrigé de la séance 3. Le stock démarre désormais **vide** : les produits
+mockés ont disparu, et c'est la recherche qui remplit le garde-manger.
+
+Fourni, et hors sujet du TP :
+
+| Fichier | Rôle |
+|---|---|
+| `assets/mocks/` | dix-huit réponses réelles du service |
+| `lib/data/offline_mocks_interceptor.dart` | sert ces réponses à la place du réseau |
+| `lib/data/fault_injection_interceptor.dart` | pose les paramètres de panne sur chaque requête |
+| `lib/data/repository_scope.dart` | portée qui expose le repository, sur le modèle de `StockScope` |
+| `lib/ui/widgets/product_image.dart` | photo distante, avec chargement et repli |
+| `lib/ui/add_product_page.dart` | formulaire, désormais pré-rempli par la recherche |
+
+À écrire :
 
 | Fichier | État |
 |---|---|
-| `lib/data/mock_products.dart` | **dix-huit produits réels**, dont six avec date de péremption |
-| `lib/main.dart` | le stock et ses deux opérations, `addProduct` et `removeProduct` |
-| `lib/ui/stock_page.dart` | le contrat de l'écran de liste : trois paramètres, et rien d'autre |
-| `lib/ui/product_detail_page.dart` | la fiche de la séance 2, sans le sélecteur de produit |
-| `lib/ui/add_product_page.dart` | le formulaire de la séance 2, inchangé |
+| `lib/core/api_client.dart` | constantes d'environnement et intercepteurs fournis, `createDio()` sans délai ni `validateStatus` |
+| `lib/data/product_repository.dart` | les signatures et `ProductPage` sont fournis, les corps sont à écrire |
+| `lib/ui/search_page.dart` | un écran vide, à construire |
 
-Le stock vit dans `_PantryAppState` : trois écrans en dépendent, il ne peut donc pas vivre dans
-l'un d'eux. Le faire descendre jusqu'aux écrans, par les paramètres des routes, est le travail de
-l'exercice 1 ; l'exercice 2 supprime ces paramètres.
+La route `/search` est déjà déclarée : les chemins restent imposés, comme en séance 3.
 
 ---
 
-## Exercice 1 · recherche, liste et navigation
+## Exercice 1 · client, repository, parsing manuel
+
+### Travail attendu
+
+1. **`createDio()`** : un délai de connexion, un délai de réception, et un `validateStatus` qui
+   laisse passer les `4xx` comme des réponses. L'URL de base et l'enregistrement des deux
+   intercepteurs sont fournis.
+2. **Un objet de transport**, qui lit une fiche telle que le service la renvoie, et une méthode qui
+   le projette sur `Product`. Parsing écrit à la main pour cet exercice.
+3. **`ProductRepository`** : `fetchByBarcode` et `search`, qui renvoient des `Product` et des
+   `ProductPage`, jamais une `Response`.
+4. **`SearchPage`** : un champ de saisie, une liste de résultats, et l'ouverture du formulaire
+   d'ajout au toucher d'un résultat. Un `FutureBuilder` suffit pour cet exercice.
+
+La saisie est interprétée : **une saisie faite uniquement de chiffres** est un code-barres et part
+en lecture directe, tout le reste part en recherche plein texte. La longueur n'est pas vérifiée
+par l'écran : c'est le service qui juge un code valide.
+
+### Les réponses du service
+
+Trois réponses de la lecture produit, à distinguer :
+
+| Saisie | Statut HTTP | Corps |
+|---|---|---|
+| `3017620422003` | `200` | `status: 1`, et une clé `product` |
+| `3770123456783` | **`404`** | `status: 0`, **aucune clé `product`** |
+| `123` | **`200`** | `status: 0`, et le code normalisé `00000123` |
+
+### Critères d'acceptation
+
+- [ ] `3017620422003` affiche Nutella, et la contenance « 400 g e » telle que la fiche la porte
+- [ ] `6111180000231` apparaît dans les résultats **sans marque** ; ajoutée au stock, sa fiche
+      affiche « Non évalué » dans la section Nutri-Score
+- [ ] `5449000054227` affiche « Coca-Cola Original Taste », bien que son nom français soit vide
+- [ ] `3770123456783` affiche un état vide, pas une erreur
+- [ ] `123` affiche le même état vide, et non une fiche sans contenu
+- [ ] La recherche « bjorg » renvoie des produits de la marque Bjorg, « zzzzzz » aucun
+- [ ] Lancée avec `PANTRY_FAULT=timeout`, l'application affiche une erreur au bout du délai fixé
+      dans `createDio()`, et non un chargement sans fin
+- [ ] Un résultat touché ouvre le formulaire, pré-rempli, et l'ajout fait apparaître le produit
+      dans le stock
+- [ ] Aucun widget ne manipule de JSON, et ni le client, ni le repository, ni l'objet de transport
+      n'importent `material.dart`
+- [ ] `flutter analyze` ne signale rien
+
+### Points d'attention
+
+**La frontière entre une exception et une valeur.** Un produit absent n'est pas une panne : c'est
+une réponse du service, et elle vaut `null`. Une panne réseau, elle, empêche de répondre à la
+question posée. Les deux ne s'affichent pas de la même façon, donc ne se représentent pas de la
+même façon.
+
+**Un `404` et un `401` ne disent pas la même chose.** Le premier dit que le produit n'existe pas,
+le second que la requête n'a pas abouti. Les confondre affiche « produit introuvable » quand la
+session a expiré.
+
+**Les champs vides ne sont pas des champs absents.** La base contient `""` aussi souvent que
+l'absence de clé, et les deux signifient la même chose pour l'application. La levure porte une
+marque vide, le Coca-Cola un nom français vide.
+
+**La contenance est du texte libre.** Le Nutella porte « 400 g e », où « e » tient lieu du signe ℮
+de la quantité estimée. L'afficher tel quel, sans chercher à l'analyser.
+
+**Un Nutri-Score n'est pas n'importe quelle chaîne.** La levure porte `not-applicable`, qui est du
+texte parfaitement valide et n'est pas une note. Le modèle n'accepte que l'échelle `a` à `e`.
+
+**Un transtypage échoue à l'exécution.** Un objet de transport qui reprend `product_quantity` le
+reçoit sous forme de nombre : `as String?` lève un `TypeError`. Lire le type dans la fiche de
+`assets/mocks/` plutôt que le supposer.
+
+**`BuildContext` après un `await`.** Le widget peut avoir disparu pendant la requête. Le lint
+`use_build_context_synchronously` le signale, et `mounted` est la réponse.
+
+---
+
+## Exercice 2 · génération de code, états, erreurs
 
 ### Paquets à ajouter
 
 ```bash
-flutter pub add go_router:18.0.0
+flutter pub add freezed_annotation:3.1.0 json_annotation:4.12.0 dev:build_runner:2.16.0 dev:freezed:4.0.0 dev:json_serializable:6.14.1 dev:source_helper:1.3.13
+dart run build_runner build
 ```
 
-La commande inscrit le paquet dans `pubspec.yaml`, résout les paquets dont il dépend à son
-tour, et met à jour `pubspec.lock`. La version est imposée : le corrigé et les séances suivantes
-sont écrits pour elle. Les deux fichiers se committent avec le reste.
+Le préfixe `dev:` range un paquet dans `dev_dependencies` : `build_runner`, `freezed` et
+`json_serializable` écrivent du code pendant le développement et ne partent pas dans
+l'application. Les fichiers générés ne sont pas versionnés : `dart run build_runner build` les
+reconstruit à partir des annotations, après chaque modification d'une classe annotée.
 
-### Les trois routes
-
-Ces chemins sont imposés : le débrief compare les rendus, et la séance 10 rouvrira ces mêmes URL
-en liens profonds.
-
-| Chemin | Écran | Atteint par |
-|---|---|---|
-| `/` | `StockPage` | démarrage |
-| `/product/:barcode` | `ProductDetailPage` | appui sur une ligne de la liste, par `context.go` |
-| `/add` | `AddProductPage` | bouton d'action de `StockPage`, par `context.push` |
-
-`/add` **renvoie le produit saisi** à l'écran appelant, qui le transmet à `addProduct`. Le callback
-`onSubmitted` du formulaire disparaît : c'est la route qui porte la valeur de retour.
+`source_helper` n'est pas utilisé directement : `json_serializable` en dépend, et sa version 1.4.0
+ne compile pas avec `json_serializable` 6.14.1 (« 'constructorByName' is imported from both »). La
+commande l'épingle à la dernière version compatible.
 
 ### Travail attendu
 
-1. Remplacer `MaterialApp` par `MaterialApp.router` et déclarer le `GoRouter` correspondant.
-2. Construire `StockPage` : champ de recherche, liste filtrée, ligne de produit, retrait par
-   balayage, bouton d'ajout.
-3. La recherche filtre sur le **nom** et sur la **marque**, sans distinction de casse. Un champ
-   vide affiche tout le stock.
-4. Le paramètre `:barcode` sert à retrouver le produit dans le stock.
+1. **Remplacer le parsing manuel** par `freezed` et `json_serializable`. Les règles de conversion
+   défensive de l'exercice 1 restent écrites à la main : le codegen vérifie le type, pas le sens.
+2. **Nommer les erreurs** : une hiérarchie `sealed` qui distingue au minimum service injoignable,
+   délai dépassé, débit dépassé, non autorisé, erreur serveur et réponse illisible.
+3. **Modéliser les quatre états** de l'écran de recherche par une hiérarchie `sealed`, et les
+   afficher par un `switch` exhaustif. `FutureBuilder` disparaît.
+4. **Annuler la requête en cours** quand une nouvelle recherche part, et quand l'écran est quitté.
 
 ### Critères d'acceptation
 
-- [ ] La liste utilise `ListView.builder`, jamais `ListView(children: [...])`
-- [ ] Chaque ligne affiche au minimum le nom, la marque quand elle existe, et la date de
-      péremption quand elle existe
-- [ ] Un nom long tient sur une ligne au maximum, avec troncature `…`, à vérifier sur les biscuits
-      Nutella
-- [ ] La recherche « bjorg » renvoie deux produits, « pain » deux produits, « zzz » aucun
-- [ ] Recherche sans résultat : un texte l'indique, la liste n'est pas simplement vide
-- [ ] Le balayage d'une ligne retire le produit du stock, et une `SnackBar` le confirme
-- [ ] Après un retrait, la liste ne conserve aucune ligne fantôme et aucune exception n'apparaît
-      dans la console
-- [ ] Ouvrir une fiche change l'URL en `/#/product/<code-barres>`, et le bouton **Retour du
-      navigateur** revient à la liste ; `/add`, empilée par `push`, garde l'URL de la liste
-- [ ] `/#/product/3017620422003` collé dans la barre d'adresse ouvre directement la fiche Nutella
-- [ ] `/#/product/0000000000000` affiche un état « produit introuvable », pas une exception
-- [ ] Une URL sans route correspondante affiche un écran, jamais l'écran rouge de debug
-- [ ] Un produit ajouté par `/add` apparaît dans la liste, et le formulaire n'est plus appelé par
-      un callback
+- [ ] `dart run build_runner build` aboutit, et les fichiers générés ne sont pas versionnés
+- [ ] Les quatre états sont des types distincts : aucun booléen `isLoading`, aucune liste nullable
+- [ ] Le `switch` qui les affiche n'a pas de cas par défaut
+- [ ] Lancée avec `PANTRY_FAULT=500`, l'application affiche un message d'erreur et un bouton pour
+      réessayer
+- [ ] Avec `PANTRY_FAULT=429`, le message **reprend le délai annoncé** par `Retry-After`
+- [ ] Avec `PANTRY_FAULT=401`, le message est distinct de ceux des autres erreurs
+- [ ] Avec `PANTRY_FAULT=empty` puis `malformed`, une erreur s'affiche et l'écran ne plante pas
+- [ ] Avec `PANTRY_DELAY_MS=3000`, l'état de chargement est visible
+- [ ] Une recherche lancée puis remplacée n'écrase pas le résultat de la seconde
+- [ ] Contre le service, avec `PANTRY_DELAY_MS=3000` : lancer « pain » puis « bjorg » avant 3 s ;
+      dans l'onglet Network des outils de développement de Chrome, la première requête apparaît
+      « (canceled) »
+- [ ] Quitter l'écran pendant une requête ne produit aucune exception dans la console, et la requête
+      apparaît « (canceled) » dans l'onglet Network
 - [ ] `flutter analyze` ne signale rien
 
 ### Points d'attention
 
-**`Dismissible` exige une clé.** L'enfant disparaît de l'arbre avant que la liste ne soit
-reconstruite : sans identité stable, Flutter ne sait pas quelle ligne a été retirée. Le message
-d'erreur se lit en entier.
+**Rien n'annule un `Future`.** Après les coroutines Kotlin, c'est le contre-réflexe le plus
+coûteux : il n'existe ni structured concurrency, ni annulation en cascade. Un `Future` abandonné
+continue, et sa réponse arrive quand même. `dio` fournit `CancelToken`, qu'il faut passer à chaque
+requête et déclencher explicitement.
 
-**Le paramètre de route est une chaîne.** Quand la route correspond,
-`state.pathParameters['barcode']` est toujours une chaîne non vide : `/product/` seul ne correspond
-pas et part dans `errorBuilder`. Le type `String?` vient de l'opérateur `[]` d'une `Map`, et `!` y
-est sûr. La chaîne peut en revanche désigner un produit absent du stock : c'est le cas à traiter.
+**Une réponse tardive peut écraser une réponse récente.** Deux recherches lancées coup sur coup ne
+reviennent pas forcément dans l'ordre. L'annulation règle la question, à condition de vérifier
+aussi que la réponse reçue est bien celle de la requête courante.
 
-**Déclarer les routes avec `pageBuilder` et `MaterialPage`, pas avec `builder`.** Ce point n'est pas
-l'objet de l'exercice. Avec `builder`, `go_router` choisit
-le type de page en cherchant un `MaterialApp` au-dessus de lui ; cette détection échoue avec la
-version de Flutter du cours, et chaque route devient une page **sans transition**. Aucune erreur
-n'est levée : les écrans se remplacent d'un coup, et les `Hero` de l'exercice 2 ne volent pas.
+**Dart 3.13 n'accepte plus `final` dans un paramètre de constructeur**, et `freezed` exige une
+classe `abstract` depuis sa version 3. Les exemples en ligne, même récents, utilisent l'ancienne
+forme.
 
-```dart
-GoRoute(
-  path: '/',
-  pageBuilder: (context, state) => MaterialPage(child: StockPage(…)),
-)
-```
+**Un corps vide arrive comme `null`.** `dio` ne renvoie pas de `Map` pour une réponse vide :
+`response.data` se vérifie avant d'être lu.
 
-**L'URL du web comporte un `#`.** Flutter sert l'application depuis une seule page ; la partie
-après le `#` n'est pas envoyée au serveur, ce qui évite toute configuration. `usePathUrlStrategy()`
-retire le `#`, mais exige alors que le serveur renvoie `index.html` pour toute URL inconnue. Le
-sujet est repris en séance 9.
-
----
-
-## Exercice 2 · thème, mode sombre et propagation du stock
-
-### Le thème
-
-Sortir le thème de `main.dart` vers `lib/theme/`, et le construire en deux exemplaires, clair et
-sombre, à partir de la même graine `Color(0xFF3F7D58)`.
-
-Les valeurs suivantes ne relèvent pas de `ColorScheme` : elles constituent le jeu de tokens de
-l'application, à porter par une `ThemeExtension`.
-
-| Token | Mode clair | Mode sombre | Usage |
-|---|---|---|---|
-| `nutriA` … `nutriE` | `#038141` `#85BB2F` `#FECB02` `#EE8100` `#E63E11` | identiques | échelle Nutri-Score, normalisée |
-| `expirySoon` | `#B25E00` | `#FFB77A` | péremption dans 7 jours ou moins |
-| `expiryPassed` | `#B3261E` | `#FF9C94` | péremption dépassée |
-| `sectionGap` | `24` | `24` | espacement entre deux sections de la fiche |
-
-Les cinq teintes du Nutri-Score sont normalisées par le dispositif : elles ne changent pas avec le
-mode. Les deux couleurs de péremption, si : un rouge sombre sur fond sombre n'est pas lisible.
-
-### Travail attendu
-
-1. `lib/theme/` : un `ThemeData` clair, un sombre, et une `ThemeExtension` portant les tokens.
-2. `NutriScoreScale` lit ses couleurs dans la `ThemeExtension` au lieu de sa constante privée.
-3. La date de péremption de la liste prend la couleur `expirySoon` ou `expiryPassed` selon le cas.
-4. Un `InheritedWidget` **écrit à la main** expose le stock à tout l'arbre. Les trois paramètres
-   que la table de routage faisait descendre disparaissent : chaque écran lit le stock dans son
-   contexte.
-5. Une transition `Hero` relie la vignette de la liste à celle de la fiche.
-
-### Critères d'acceptation
-
-- [ ] `main.dart` ne contient plus aucune valeur de couleur
-- [ ] Le basculement du mode sombre du système change l'apparence sans redémarrage. Dans Chrome,
-      DevTools → *Rendering* → `prefers-color-scheme`
-- [ ] Aucune couleur en dur dans les widgets : tout vient de `colorScheme` ou de la
-      `ThemeExtension`
-- [ ] La `ThemeExtension` implémente `copyWith` et `lerp` ; le mode ne change pas brutalement
-- [ ] Le Skyr, périmé depuis dix jours, s'affiche dans la couleur `expiryPassed`
-- [ ] Les biscuits Nutella, qui périment dans trois jours, s'affichent dans la couleur
-      `expirySoon`
-- [ ] **La table de routage ne reçoit plus le stock.** Les écrans le lisent par un `of(context)`
-- [ ] L'`InheritedWidget` qui porte le stock **n'est pas public** : le point d'entrée est une
-      méthode statique, comme `Theme.of`
-- [ ] Un ajout et un retrait mettent la liste à jour, et la fiche reste cohérente après un retour
-- [ ] `updateShouldNotify` est implémenté, et sa condition est justifiable. Remplacer la
-      construction d'une nouvelle liste par une mutation de la liste existante doit être expliqué :
-      qu'observe alors la comparaison ?
-- [ ] Un `of(context)` sans portée au-dessus de lui échoue de façon explicite, et non en silence.
-      Retirer temporairement de `main.dart` le widget qui porte la portée et relancer : un écran
-      d'erreur s'affiche, et la console donne un message qui nomme la portée manquante
-- [ ] La transition `Hero` fonctionne dans les deux sens, retour du navigateur compris
-- [ ] `flutter analyze` ne signale rien
-
-### Points d'attention
-
-**Un `InheritedWidget` ne porte pas d'état mutable.** Il est immuable, comme tout widget. Le
-`State` qui détient la valeur est au-dessus de lui, et le reconstruit à chaque changement. Trois
-classes coopèrent donc, et le framework donne le modèle exact : `ThemeData` porte la donnée,
-`Theme.of` est le point d'entrée, `_InheritedTheme` propage et reste privé.
-
-**L'ordre des enveloppes compte.** Les écrans sont construits par la table de routage : la portée
-doit se trouver au-dessus de `MaterialApp.router`, sinon aucun écran ne la voit.
-
-**`updateShouldNotify` décide des reconstructions.** Renvoyer toujours `true` fonctionne mais
-reconstruit tous les dépendants à chaque build du parent. Renvoyer toujours `false` ne reconstruit
-jamais rien : l'interface se figera sans lever d'erreur.
-
-**Comparer deux listes n'est pas comparer deux références.** Une opération qui construit une
-nouvelle liste rend le changement observable ; une opération qui modifie la liste existante laisse
-les deux références identiques. Le choix se fait en écrivant `addProduct` et `removeProduct`, pas en
-écrivant `updateShouldNotify`.
-
-**`of(context)` inscrit une dépendance.** `dependOnInheritedWidgetOfExactType` inscrit l'`Element`
-appelant comme dépendant, et l'inscription porte sur la **liste entière**. Un écran qui n'affiche
-qu'un compteur se reconstruira donc à chaque changement de stock : c'est la limite que la séance 5
-traite.
-
-**Deux `Hero` de même `tag` dans le même écran lèvent une exception.** Le tag doit être unique par
-écran, ce qui fait du code-barres un bon candidat.
-
----
+**Le message affiché n'appartient pas à la couche de données.** Le repository nomme la panne ;
+l'écran écrit la phrase affichée. Un message en français dans une classe de `data/` est au mauvais
+endroit.
 
 ## Pour aller plus loin
 
-Jauge Nutri-Score en `CustomPainter` : un arc gradué de A à E, avec l'aiguille sur la note du
-produit, dessiné dans un `SizedBox` de 220 × 110 de la fiche. Les couleurs viennent de la
-`ThemeExtension`. Aucun paquet.
-
-`CustomPainter` demande deux méthodes : `paint(Canvas, Size)` et `shouldRepaint`. Le repère a son
-origine en haut à gauche, et les angles sont en radians.
-
-Choix du mode dans l'application : un menu dans la barre de la liste, à trois entrées, système,
-clair et sombre. `MaterialApp.router` reçoit le choix par son paramètre `themeMode`, qui vaut
-`ThemeMode.system` par défaut. Le choix est un état de l'application, lu par `MaterialApp.router`
-et modifié depuis un écran que construit la table de routage : il se place comme le stock.
-
-Le passage d'un thème à l'autre est un fondu de 200 ms. Un `lerp` de la `ThemeExtension` qui
-renvoie `this` s'y voit : les couleurs de péremption restent fixes, puis changent d'un coup.
+**Backoff exponentiel.** Sur un `429` ou un `503`, réessayer automatiquement après le délai de
+`Retry-After` s'il est présent, sinon après 1 s, puis en doublant l'attente, trois fois au plus. Le
+faire dans un intercepteur plutôt que dans le repository : la règle vaut pour toutes les requêtes,
+et la séance 7 y logera aussi le rafraîchissement du jeton. Avec le `validateStatus` du client, le
+`429` se lit dans `onResponse` et le `503` dans `onError` : `--dart-define=PANTRY_FAULT=429`, puis
+`=503`, vérifie les deux.
 
 ## Fin de séance
 
@@ -242,7 +271,7 @@ branche, ou emporte les modifications en cours, tant qu'elles ne sont pas commit
 
 ```bash
 git add -A
-git commit -m "TP 3"
+git commit -m "TP 4"
 ```
 
-Le corrigé est publié sur `session-03-solution` à l'issue de la séance.
+Le corrigé est publié sur `session-04-solution` à l'issue de la séance.

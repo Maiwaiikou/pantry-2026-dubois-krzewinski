@@ -25,6 +25,7 @@ dependencies:
     sdk: flutter
   cupertino_icons: 1.0.9
   go_router: 18.0.0
+  dio: 5.11.0
 
 dev_dependencies:
   flutter_test:
@@ -33,3 +34,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Réponses du service, servies hors ligne par OfflineMocksInterceptor.
+  assets:
+    - assets/mocks/

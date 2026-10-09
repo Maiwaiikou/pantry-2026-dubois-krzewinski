@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:pantry/data/stock_scope.dart';
+import 'package:pantry/models/product.dart';
 import 'package:pantry/ui/add_product_page.dart';
 import 'package:pantry/ui/product_detail_page.dart';
+import 'package:pantry/ui/search_page.dart';
 import 'package:pantry/ui/stock_page.dart';
 
 /// Table de routage de l'application.
@@ -61,10 +63,20 @@ GoRouter createRouter() {
             },
           ),
           GoRoute(
-            path: 'add',
+            path: 'search',
             pageBuilder: (context, state) => const MaterialPage(
+              name: 'search',
+              child: SearchPage(),
+            ),
+          ),
+          GoRoute(
+            path: 'add',
+            // `extra` transporte un objet Dart, et non un paramètre d'URL :
+            // il ne survit donc pas à un rechargement de page ni à un lien
+            // collé. C'est acceptable ici, l'écran restant atteignable vide.
+            pageBuilder: (context, state) => MaterialPage(
               name: 'add',
-              child: AddProductPage(),
+              child: AddProductPage(initial: state.extra as Product?),
             ),
           ),
         ],

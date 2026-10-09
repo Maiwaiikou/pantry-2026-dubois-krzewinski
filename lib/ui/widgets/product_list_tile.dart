@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:pantry/models/product.dart';
 import 'package:pantry/ui/widgets/expiry_label.dart';
-import 'package:pantry/ui/widgets/product_image_placeholder.dart';
+import 'package:pantry/ui/widgets/product_image.dart';
 
 /// Une ligne de la liste de stock.
 ///
@@ -31,7 +31,11 @@ class ProductListTile extends StatelessWidget {
       onTap: onTap,
       leading: Hero(
         tag: heroTag(product.barcode),
-        child: ProductImagePlaceholder(initial: product.initial, size: 48),
+        child: ProductImage(
+          imageUrl: product.imageUrl,
+          initial: product.initial,
+          size: 48,
+        ),
       ),
       title: Text(
         product.displayName,
@@ -47,15 +51,17 @@ class ProductListTile extends StatelessWidget {
                 product.brand!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           if (product.brand != null && product.expiresOn != null)
             Text(
               ' · ',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           if (product.expiresOn != null)
             ExpiryLabel(

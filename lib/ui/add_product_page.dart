@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:pantry/data/stock_scope.dart';
 import 'package:pantry/models/product.dart';
 
 /// Écran « ajouter un produit ».
@@ -13,11 +14,26 @@ import 'package:pantry/models/product.dart';
 /// compte, l'erreur s'affiche au même endroit que les autres, et `reset()` la
 /// remet à zéro comme le reste.
 ///
-/// L'écran ne connaît plus son appelant : il **renvoie** le produit saisi par
-/// `pop`, et c'est la liste qui l'ajoute au stock. Le callback `onSubmitted` de
-/// la séance 2 a disparu avec la navigation par onglets.
+/// L'écran **écrit dans la portée** et revient au stock.
+///
+/// En séance 3, il renvoyait le produit par `pop`, et la liste l'ajoutait.
+/// Cette forme suppose qu'un appelant attende ce retour, ce qui n'est vrai que
+/// si l'on est arrivé ici écran par écran. Une URL ouverte directement, un
+/// rechargement de page, ou simplement un chemin de navigation qui reconstruit
+/// la pile, laissent l'écran appelant démonté : le produit est alors perdu
+/// sans message ni erreur. Depuis que `StockScope` expose le stock partout,
+/// remonter la valeur n'a plus lieu d'être.
+///
+/// Depuis la séance 4, il reçoit éventuellement un produit trouvé par la
+/// recherche. Le formulaire ne sert alors qu'à compléter ce que le service ne
+/// peut pas connaître : la date de péremption de l'exemplaire détenu. Les
+/// champs issus de la fiche sont pré-remplis, et le code-barres devient non
+/// modifiable puisqu'il identifie le produit rapporté par le service.
 class AddProductPage extends StatefulWidget {
-  const AddProductPage({super.key});
+  const AddProductPage({this.initial, super.key});
+
+  /// Produit rapporté par la recherche, ou `null` pour une saisie manuelle.
+  final Product? initial;
 
   @override
   State<AddProductPage> createState() => _AddProductPageState();
@@ -30,6 +46,21 @@ class _AddProductPageState extends State<AddProductPage> {
   final _quantityController = TextEditingController();
 
   DateTime? _expiresOn;
+
+  /// Vrai quand les champs viennent d'une fiche du service.
+  bool get _fromSearch => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial == null) {
+      return;
+    }
+    _barcodeController.text = initial.barcode;
+    _nameController.text = initial.name ?? '';
+    _quantityController.text = initial.quantity ?? '';
+  }
 
   @override
   void dispose() {
@@ -49,9 +80,11 @@ class _AddProductPageState extends State<AddProductPage> {
     if (!RegExp(r'^\d+$').hasMatch(text)) {
       return 'Le code-barres ne contient que des chiffres';
     }
-    if (text.length != 13) {
+    // Huit chiffres acceptés en plus de treize : la base contient des EAN-8,
+    // portés par les petits emballages.
+    if (text.length != 13 && text.length != 8) {
       // Message qui dit quoi corriger, et non « invalide ».
-      return '13 chiffres attendus, ${text.length} saisis';
+      return '8 ou 13 chiffres attendus, ${text.length} saisis';
     }
     return null;
   }
@@ -112,22 +145,37 @@ class _AddProductPageState extends State<AddProductPage> {
     }
 
     final quantity = _quantityController.text.trim();
+    final initial = widget.initial;
+    // Les champs que le formulaire n'expose pas viennent de la fiche du
+    // service, quand elle existe : les perdre à l'ajout afficherait un produit
+    // sans marque, sans Nutri-Score et sans photo dans la liste.
     final product = Product(
       barcode: _barcodeController.text.trim(),
       name: _nameController.text.trim(),
+      brand: initial?.brand,
       quantity: quantity.isEmpty ? null : quantity,
+      nutriScore: initial?.nutriScore,
+      imageUrl: initial?.imageUrl,
+      largeImageUrl: initial?.largeImageUrl,
+      categories: initial?.categories ?? const [],
       expiresOn: _expiresOn,
     );
 
-    // La valeur passée à `pop` est celle que reçoit le `push` de la liste.
-    // L'écran disparaissant, il n'y a plus rien à remettre à zéro.
-    context.pop(product);
+    StockScope.of(context).addProduct(product);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${product.displayName} ajouté au stock')),
+    );
+    // `go` plutôt que `pop` : le stock est la destination, quel que soit le
+    // chemin par lequel on est arrivé ici.
+    context.go('/');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajouter un produit')),
+      appBar: AppBar(
+        title: Text(_fromSearch ? 'Compléter la fiche' : 'Ajouter un produit'),
+      ),
       // ListView : le clavier réduit la hauteur disponible, et le champ actif
       // doit rester atteignable.
       body: Form(
@@ -137,10 +185,13 @@ class _AddProductPageState extends State<AddProductPage> {
           children: [
             TextFormField(
               controller: _barcodeController,
-              decoration: const InputDecoration(
+              readOnly: _fromSearch,
+              decoration: InputDecoration(
                 labelText: 'Code-barres',
-                helperText: '13 chiffres',
-                border: OutlineInputBorder(),
+                helperText: _fromSearch
+                    ? 'Rapporté par la recherche'
+                    : '8 ou 13 chiffres',
+                border: const OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
               validator: _validateBarcode,
@@ -184,8 +235,9 @@ class _AddProductPageState extends State<AddProductPage> {
                               : _formatDate(field.value!),
                           style: field.value == null
                               ? TextStyle(
-                                  color:
-                                      Theme.of(context).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 )
                               : null,
                         ),

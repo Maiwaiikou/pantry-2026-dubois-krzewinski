@@ -46,26 +46,6 @@ class _StockPageState extends State<StockPage> {
     }).toList();
   }
 
-  Future<void> _openAddProduct(ValueChanged<Product> addProduct) async {
-    // `push` renvoie la valeur passée à `pop` par l'écran suivant. Le type
-    // attendu est déclaré ici : sans lui, le résultat serait un `Object?`.
-    final product = await context.push<Product>('/add');
-    if (product == null) {
-      return;
-    }
-    addProduct(product);
-
-    // `mounted` protège l'usage du `context` après un `await` : l'écran peut
-    // avoir disparu entre-temps. Le lint `use_build_context_synchronously`
-    // signale l'oubli, et la séance 4 revient sur ce point.
-    if (!mounted) {
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${product.displayName} ajouté au stock')),
-    );
-  }
-
   void _removeProduct(Product product, ValueChanged<String> removeProduct) {
     removeProduct(product.barcode);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -83,12 +63,21 @@ class _StockPageState extends State<StockPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mon stock'),
-        actions: const [ThemeModeMenu()],
+        actions: [
+          IconButton(
+            tooltip: 'Saisir un produit à la main',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => context.push('/add'),
+          ),
+          const ThemeModeMenu(),
+        ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openAddProduct(stock.addProduct),
-        tooltip: 'Ajouter un produit',
-        child: const Icon(Icons.add),
+      floatingActionButton: FloatingActionButton.extended(
+        // La recherche écrit elle-même dans la portée : rien à attendre ici.
+        onPressed: () => context.push('/search'),
+        tooltip: 'Rechercher un produit',
+        icon: const Icon(Icons.search),
+        label: const Text('Rechercher'),
       ),
       body: Column(
         children: [
@@ -189,11 +178,12 @@ class _EmptyResults extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Text(
           query.isEmpty
-              ? 'Le stock est vide. Ajouter un produit avec le bouton +.'
+              ? 'Le stock est vide. Rechercher un produit pour le remplir.'
               : 'Aucun produit ne correspond à « $query ».',
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

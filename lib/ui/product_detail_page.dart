@@ -6,7 +6,7 @@ import 'package:pantry/ui/widgets/detail_section.dart';
 import 'package:pantry/ui/widgets/expiry_label.dart';
 import 'package:pantry/ui/widgets/nutri_score_gauge.dart';
 import 'package:pantry/ui/widgets/nutri_score_scale.dart';
-import 'package:pantry/ui/widgets/product_image_placeholder.dart';
+import 'package:pantry/ui/widgets/product_image.dart';
 import 'package:pantry/ui/widgets/product_list_tile.dart';
 
 /// Écran « fiche produit », conforme à `design/fiche-produit.svg`.
@@ -68,9 +68,7 @@ class ProductDetailPage extends StatelessWidget {
             title: 'Code-barres',
             child: Text(
               product.barcode,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(fontFamily: 'monospace'),
             ),
           ),
@@ -86,7 +84,6 @@ class ProductDetailPage extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _Header extends StatelessWidget {
@@ -106,7 +103,11 @@ class _Header extends StatelessWidget {
         // vignette passe de 48 à 96 px.
         Hero(
           tag: ProductListTile.heroTag(product.barcode),
-          child: ProductImagePlaceholder(initial: product.initial),
+          child: ProductImage(
+            imageUrl: product.largeImageUrl ?? product.imageUrl,
+            initial: product.initial,
+            size: 96,
+          ),
         ),
         const SizedBox(width: 16),
         // Expanded est indispensable : sans lui, la Column reçoit une
@@ -118,8 +119,9 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 product.displayName,
-                style: theme.textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -129,16 +131,18 @@ class _Header extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   product.brand!,
-                  style: theme.textTheme.bodyLarge
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
               if (product.quantity != null) ...[
                 const SizedBox(height: 4),
                 Text(
                   product.quantity!,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ],
