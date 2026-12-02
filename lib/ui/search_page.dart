@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:pantry/data/product_repository.dart';
+import 'package:pantry/data/repository_scope.dart';
+import 'package:pantry/models/product.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pantry/ui/widgets/product_image.dart';
 
 /// Écran de recherche sur le service.
 ///
@@ -27,18 +32,74 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
+  Future<List<Product>>? _futureProducts;
+  
+  void _search(String query){
+    if(query.trim().isEmpty){
+      return;
+    }
+    var repository = RepositoryScope.of(context);
+    setState(() {
+      var isBarcode = RegExp(r'^\d+$').hasMatch(query);
+      if(isBarcode){
+        _futureProducts = repository.fetchByBarcode(query).then((product) => product != null ? [product] : []);
+      } else{
+        _futureProducts = repository.search(query).then((page) => page.products);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Rechercher un produit')),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 32),
-          child: Text(
-            'Écran à construire, exercice 1 du TP.',
-            textAlign: TextAlign.center,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: TextField(
+              decoration: const InputDecoration(
+                labelText: 'Nom du produit ou code-barres',
+              ),
+              onSubmitted: _search,
+            ),
           ),
-        ),
+          Expanded(
+            child: _futureProducts == null
+            ? const Center(child: Text('Aucune recherche effectuée'))
+            : FutureBuilder<List<Product>>(
+              future: _futureProducts,
+              builder: (context, snapshot) {
+                if(snapshot.connectionState == ConnectionState.waiting){
+                  return const Center(child: CircularProgressIndicator());
+                } else if(snapshot.hasError){
+                  return Center(child: Text('Erreur : ${snapshot.error}'));
+                } else if(snapshot.hasData){
+                  var products = snapshot.data!;
+                  if(products.isEmpty){
+                    return const Center(child: Text('Aucun produit trouvé'));
+                  }
+                  return ListView.builder(
+                    itemCount: products.length,
+                    itemBuilder: (context, index) {
+                      var product = products[index];
+                      return ListTile(
+                        leading: ProductImage(imageUrl: product.imageUrl, initial: '', size: 40),
+                        title: Text(product.name ?? 'Nom inconnu'),
+                        subtitle: Text(product.barcode),
+                        onTap: () {
+                          context.push('/add', extra: product);
+                        }
+                      );
+                    },
+                  );
+                } else{
+                  return const Center(child: Text('Aucune donnée'));
+                }
+              }
+            )
+          )
+        ],
       ),
     );
   }
