@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:pantry/data/api_failure.dart';
 
 import 'package:pantry/data/product_dto.dart';
 import 'package:pantry/models/product.dart';
@@ -49,28 +50,45 @@ class ProductRepository {
     String barcode, {
     CancelToken? cancelToken,
   }) async {
-    final response = await _dio.get<dynamic>(
-      '/api/v2/product/${Uri.encodeComponent(barcode)}.json',
-      cancelToken: cancelToken,
-    );
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/v2/product/$barcode.json',
+        cancelToken: cancelToken,
+      );
 
-    if (response.statusCode == 404) {
-      return null;
+      final status = response.statusCode ?? 0;
+
+      // Le 404 dit « ce produit n'existe pas », ce qui est une réponse. Les
+      // autres statuts d'erreur disent « la requête n'a pas abouti », ce qui
+      // n'est pas la même chose : les confondre afficherait « produit
+      // introuvable » alors que la session a expiré ou que le débit est
+      // dépassé.
+      if (status == 404) {
+        return null;
+      }
+      if (status >= 400) {
+        throw ApiFailure.fromStatus(status, retryAfter: _retryAfter(response));
+      }
+
+      final body = _asMap(response.data);
+      if (body['status'] != 1) {
+        return null;
+      }
+
+      final product = body['product'];
+      if (product is! Map<String, dynamic>) {
+        return null;
+      }
+
+      return ProductDto.fromJson(product).toDomain();
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) {
+        rethrow;
+      }
+      throw ApiFailure.from(error);
+    } on FormatException {
+      throw const MalformedResponse();
     }
-    _requiredSuccess(response);
-
-    final body = _jsonObject(response.data, 'fiche produit');
-    final status = body['status'];
-
-    if (status is! int) {
-      throw FormatException('Statut produit absent ou invalide : $status');
-    }
-    if (status != 1) {
-      return null;
-    }
-
-    final productJson = _jsonObject(body['product'], 'produit');
-    return ProductDto.fromJson(productJson).toProduct();
   }
 
   /// Recherche plein texte sur le nom et la marque.
@@ -80,60 +98,70 @@ class ProductRepository {
     int pageSize = 20,
     CancelToken? cancelToken,
   }) async {
-    final response = await _dio.get<dynamic>(
-      '/api/v2/search',
-      queryParameters: {
-        'search_terms': terms,
-        'page': page,
-        'page_size': pageSize,
-      },
-      cancelToken: cancelToken,
-    );
-    _requiredSuccess(response);
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/v2/search',
+        queryParameters: {
+          'search_terms': terms,
+          'page': page,
+          'page_size': pageSize,
+        },
+        cancelToken: cancelToken,
+      );
 
-    final body = _jsonObject(response.data, 'résultats de recherche');
-    final rawProducts = body['products'];
-    if (rawProducts is! List<dynamic>) {
-      throw const FormatException('Liste de produits absente ou invalide');
+      final status = response.statusCode ?? 0;
+      if (status >= 400) {
+        throw ApiFailure.fromStatus(
+          status,
+          retryAfter: _retryAfter(response),
+        );
+      }
+
+      final body = _asMap(response.data);
+      final rows = body['products'];
+      if (rows is! List) {
+        throw const MalformedResponse();
+      }
+
+      return ProductPage(
+        products: [
+          for (final row in rows)
+            if (row is Map<String, dynamic>)
+              ProductDto.fromJson(row).toDomain(),
+        ],
+        count: _asInt(body['count']) ?? rows.length,
+        page: _asInt(body['page']) ?? page,
+        pageSize: _asInt(body['page_size']) ?? pageSize,
+      );
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) {
+        rethrow;
+      }
+      throw ApiFailure.from(error);
+    } on FormatException {
+      throw const MalformedResponse();
     }
-
-    return ProductPage(
-      products: rawProducts
-          .map(
-            (json) => ProductDto.fromJson(
-              _jsonObject(json, 'produit de recherche'),
-            ).toProduct(),
-          )
-          .toList(),
-      count: _requiredInt(body, 'count'),
-      page: _requiredInt(body, 'page'),
-      pageSize: _requiredInt(body, 'page_size'),
-    );
   }
-}
 
-Map<String, dynamic> _jsonObject(Object? value, String description) {
-  if (value is Map<String, dynamic>) {
-    return value;
+  Map<String, dynamic> _asMap(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+    throw const MalformedResponse();
   }
-  throw FormatException('Objet JSON invalide : $description');
-}
 
-int _requiredInt(Map<String, dynamic> data, String key) {
-  final value = data[key];
-  if (value is int) {
-    return value;
+  int? _asInt(dynamic value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is String) {
+      return int.tryParse(value);
+    }
+    return null;
   }
-  throw FormatException('Champ "$key" absent ou invalide : $value');
-}
 
-void _requiredSuccess(Response<dynamic> response) {
-  final status = response.statusCode;
-  if (status == null || status < 200 || status >= 300) {
-    throw DioException.badResponse(
-      statusCode: status ?? 0,
-      requestOptions: response.requestOptions,
-      response: response,
-    );
+  Duration? _retryAfter(Response<dynamic> response) {
+    final seconds = int.tryParse(response.headers.value('retry-after') ?? '');
+    return seconds == null ? null : Duration(seconds: seconds);
   }
 }
