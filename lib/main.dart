@@ -11,6 +11,7 @@ import 'package:pantry/theme/pantry_theme.dart';
 import 'package:pantry/theme/theme_mode_scope.dart';
 
 void main() {
+  Bloc.observer = PantryBlocObserver();
   runApp(const PantryApp());
 }
 
@@ -72,5 +73,22 @@ class _PantryAppState extends State<PantryApp> {
         ),
       ),
     );
+  }
+}
+
+class PantryBlocObserver extends BlocObserver {
+  @override
+  void onEvent(Bloc<dynamic, dynamic> bloc, Object? event){
+    super.onEvent(bloc, event);
+    debugPrint('${bloc.runtimeType} event: ${event.runtimeType}');
+  }
+
+  @override
+  void onChange(
+    BlocBase<dynamic> bloc,
+    Change<dynamic> change,
+  ) {
+    super.onChange(bloc, change);
+    debugPrint('${bloc.runtimeType}: ${change.currentState.runtimeType} → ${change.nextState.runtimeType}');
   }
 }
