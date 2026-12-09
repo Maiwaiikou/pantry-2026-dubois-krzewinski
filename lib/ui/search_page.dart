@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pantry/blocs/search_cubit.dart';
+import 'package:pantry/blocs/search_bloc.dart';
+import 'package:pantry/blocs/search_event.dart';
 
 import 'package:pantry/blocs/search_state.dart';
 import 'package:pantry/data/api_failure.dart';
@@ -58,14 +58,14 @@ class _SearchPageState extends State<SearchPage> {
 
   void _search(BuildContext context){
     final terms = _controller.text.trim();
-    context.read<SearchCubit>().search(terms, page: 1);
+    context.read<SearchBloc>().add(SearchTermsChanged(terms));
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => SearchCubit(repository: context.read<ProductRepository>()),
-      child: BlocBuilder<SearchCubit, SearchState>(
+      create: (context) => SearchBloc(context.read<ProductRepository>()),
+      child: BlocBuilder<SearchBloc, SearchState>(
         builder: (context, state) {
           return Scaffold(
             appBar: AppBar(title: const Text('Rechercher un produit')),
@@ -90,7 +90,7 @@ class _SearchPageState extends State<SearchPage> {
                     onSubmitted: (_) => _search(context),
                   ),
                 ),
-                Expanded(child: BlocBuilder<SearchCubit, SearchState>(
+                Expanded(child: BlocBuilder<SearchBloc, SearchState>(
                   builder: (context, state) => _body(context, state),
                 )),
               ],
@@ -152,7 +152,7 @@ class _SearchPageState extends State<SearchPage> {
         page: page,
         onTap: _completeAndAdd,
         onPage: (number) => 
-        context.read<SearchCubit>().search(_controller.text.trim(), page: number)
+        context.read<SearchBloc>().add(SearchPageRequested(number))
       ),
     };
   }
