@@ -4,6 +4,7 @@ import 'package:pantry/models/product.dart';
 import 'package:pantry/theme/pantry_tokens.dart';
 import 'package:pantry/ui/widgets/detail_section.dart';
 import 'package:pantry/ui/widgets/expiry_label.dart';
+import 'package:pantry/ui/widgets/favorite_button.dart';
 import 'package:pantry/ui/widgets/nutri_score_gauge.dart';
 import 'package:pantry/ui/widgets/nutri_score_scale.dart';
 import 'package:pantry/ui/widgets/product_image.dart';
@@ -78,6 +79,11 @@ class ProductDetailPage extends StatelessWidget {
             child: product.expiresOn == null
                 ? const MissingValue('Non renseignée')
                 : ExpiryLabel(expiresOn: product.expiresOn!),
+          ),
+          SizedBox(height: tokens.sectionGap),
+          DetailSection(
+            title: 'Favoris',
+            child: FavoriteButton(barcode: product.barcode),
           ),
           SizedBox(height: tokens.sectionGap),
         ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pantry/blocs/favorites_cubit.dart';
 
 import 'package:pantry/blocs/stock_cubit.dart';
 import 'package:pantry/blocs/stock_state.dart';
@@ -54,6 +55,21 @@ class _StockPageState extends State<StockPage> {
             onPressed: () => context.push('/add'),
           ),
           const ThemeModeMenu(),
+          BlocSelector<FavoritesCubit, Set<String>, int>(
+            selector: (favorites) => favorites.length,
+            builder: (context, count) => Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: Badge(
+                  isLabelVisible: count > 0,
+                  label: Text(
+                  '$count'
+                  ),
+                  child: const Icon(Icons.favorite),
+                )
+              ),
+            ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
