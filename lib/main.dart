@@ -5,9 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:pantry/blocs/favorites_cubit.dart';
 import 'package:pantry/blocs/stock_cubit.dart';
 import 'package:pantry/blocs/stock_state.dart';
-import 'package:pantry/core/api_client.dart';
 import 'package:pantry/core/app_bloc_observer.dart';
-import 'package:pantry/data/product_repository.dart';
+import 'package:pantry/injection.dart';
 import 'package:pantry/router.dart';
 import 'package:pantry/theme/pantry_theme.dart';
 import 'package:pantry/theme/theme_mode_scope.dart';
@@ -16,6 +15,7 @@ void main() {
   // Trace dans la console chaque événement et chaque changement d'état, de
   // tous les blocs et cubits de l'application.
   Bloc.observer = const AppBlocObserver();
+  configureDependencies();
   runApp(const PantryApp());
 }
 
@@ -48,10 +48,7 @@ class _PantryAppState extends State<PantryApp> {
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider<ProductRepository>(
-      // Construit au premier accès, une fois, puis partagé.
-      create: (_) => ProductRepository(createDio()),
-      child: MultiBlocProvider(
+    return MultiBlocProvider(
         providers: [
           BlocProvider<StockCubit>(create: (_) => StockCubit()),
           BlocProvider<FavoritesCubit>(create: (_) => FavoritesCubit()),
@@ -85,7 +82,6 @@ class _PantryAppState extends State<PantryApp> {
             ),
           ),
         ),
-      ),
     );
   }
 }
