@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pantry/blocs/auth_cubit.dart';
 
 import 'package:pantry/blocs/search_bloc.dart';
 import 'package:pantry/blocs/stock_cubit.dart';
@@ -10,6 +11,7 @@ import 'package:pantry/ui/add_product_page.dart';
 import 'package:pantry/ui/product_detail_page.dart';
 import 'package:pantry/ui/search_page.dart';
 import 'package:pantry/ui/stock_page.dart';
+import 'package:pantry/ui/widgets/login_page.dart';
 
 /// Table de routage de l'application.
 ///
@@ -39,6 +41,17 @@ import 'package:pantry/ui/stock_page.dart';
 GoRouter createRouter() {
   return GoRouter(
     routes: [
+      GoRoute(
+        path: '/login',
+        pageBuilder: (context, state) => MaterialPage(
+          name: 'login',
+          child: BlocProvider<AuthCubit>.value(
+            value: getIt<AuthCubit>(),
+            child: const LoginPage(),
+          ),
+        ),
+      )
+      ,
       GoRoute(
         path: '/',
         pageBuilder: (context, state) => const MaterialPage(

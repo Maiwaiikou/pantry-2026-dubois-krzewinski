@@ -126,13 +126,13 @@ flutter pub add injectable:3.0.0 dev:injectable_generator:3.1.3      # étape 3
 
 ### Critères d'acceptation
 
-- [ ] `grep -rnE "getIt|GetIt" lib/ui lib/blocs lib/data` ne renvoie rien
-- [ ] `RepositoryProvider` n'apparaît plus nulle part
-- [ ] La recherche fonctionne comme en séance 5 : « nutella » donne des résultats, deux hors ligne
-- [ ] Quitter la recherche, puis la rouvrir : le champ et les résultats sont vierges
-- [ ] Le stock et les favoris sont conservés en passant d'un écran à l'autre
-- [ ] Chaque dépendance enregistrée à l'étape 1 figure dans `injection.config.dart`
-- [ ] `flutter analyze` ne signale rien
+- [x] `grep -rnE "getIt|GetIt" lib/ui lib/blocs lib/data` ne renvoie rien
+- [x] `RepositoryProvider` n'apparaît plus nulle part
+- [x] La recherche fonctionne comme en séance 5 : « nutella » donne des résultats, deux hors ligne
+- [x] Quitter la recherche, puis la rouvrir : le champ et les résultats sont vierges
+- [x] Le stock et les favoris sont conservés en passant d'un écran à l'autre
+- [x] Chaque dépendance enregistrée à l'étape 1 figure dans `injection.config.dart`
+- [x] `flutter analyze` ne signale rien
 
 ### Points d'attention
 
@@ -183,15 +183,15 @@ Contre le service, après la pause ; hors ligne, avec `PANTRY_OFFLINE=true` et
 
 ### Critères d'acceptation
 
-- [ ] Avant toute connexion, « nutella » affiche « Connexion requise, ou session expirée. »
-- [ ] Après connexion, la même recherche donne des résultats
-- [ ] La barre affiche l'identifiant saisi (étape 6)
-- [ ] Après déconnexion, la recherche est de nouveau refusée (étape 6)
+- [x] Avant toute connexion, « nutella » affiche « Connexion requise, ou session expirée. »
+- [x] Après connexion, la même recherche donne des résultats
+- [x] La barre affiche l'identifiant saisi (étape 6)
+- [x] Après déconnexion, la recherche est de nouveau refusée (étape 6)
 - [ ] Avec `PANTRY_FAULT=401`, la connexion échoue et l'écran de connexion le dit
-- [ ] Cinq minutes après la connexion, vingt secondes hors ligne avec `PANTRY_ACCESS_TTL=20`, la
+- [x] Cinq minutes après la connexion, vingt secondes hors ligne avec `PANTRY_ACCESS_TTL=20`, la
       recherche est refusée : le jeton a expiré, et rien ne le renouvelle encore
-- [ ] L'intercepteur reçoit le `TokenStore` par son constructeur, sans lire `getIt`
-- [ ] `flutter analyze` ne signale rien
+- [x] L'intercepteur reçoit le `TokenStore` par son constructeur, sans lire `getIt`
+- [x] `flutter analyze` ne signale rien
 
 ### Points d'attention
 

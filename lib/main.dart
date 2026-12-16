@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pantry/blocs/auth_cubit.dart';
 
 import 'package:pantry/blocs/favorites_cubit.dart';
 import 'package:pantry/blocs/stock_cubit.dart';
@@ -52,8 +53,9 @@ class _PantryAppState extends State<PantryApp> {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<StockCubit>(create: (_) => getIt<StockCubit>()),
-        BlocProvider<FavoritesCubit>(create: (_) => getIt<FavoritesCubit>()),
+        BlocProvider<StockCubit>.value(value: getIt<StockCubit>()),
+        BlocProvider<FavoritesCubit>.value(value: getIt<FavoritesCubit>()),
+        BlocProvider<AuthCubit>.value(value: getIt<AuthCubit>()),
       ],
       // Un produit retiré du stock quitte aussi les favoris. Ni l'un ni
       // l'autre cubit ne connaît l'autre : la règle vit dans un listener,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pantry/blocs/auth_cubit.dart';
 
 import 'package:pantry/blocs/favorites_cubit.dart';
 import 'package:pantry/blocs/stock_cubit.dart';
@@ -49,6 +50,31 @@ class _StockPageState extends State<StockPage> {
       appBar: AppBar(
         title: const Text('Mon stock'),
         actions: [
+          BlocBuilder<AuthCubit, AuthState>(
+            builder: (context, auth){
+              if (auth.isSignedIn){
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(auth.username ?? ''),
+                    ),
+                    IconButton(
+                      tooltip: 'Se déconnecter',
+                      icon: const Icon(Icons.logout),
+                      onPressed: () => context.read<AuthCubit>().signOut(),
+                    ),
+                  ],
+                );
+              }
+              return IconButton(
+                tooltip: 'Se connecter',
+                icon: const Icon(Icons.login),
+                onPressed: () => context.push('/login'),
+              );
+            }
+          ),
           // Ne dépend que du nombre de favoris : ajouter un produit au stock ne
           // le reconstruit pas, et marquer un favori ne reconstruit pas la
           // liste.
